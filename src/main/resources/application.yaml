@@ -309,6 +309,21 @@ gemini:
   read-timeout: ${GEMINI_READ_TIMEOUT:PT5S}
   base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
 
+# #1937 게시글·댓글·장소 자유 입력 텍스트 번역. DASHSCOPE_API_KEY는 서버 시크릿으로만 주입한다.
+translation:
+  request-timeout: ${TRANSLATION_REQUEST_TIMEOUT:PT12S}
+  claim-lease: ${TRANSLATION_CLAIM_LEASE:PT30S}
+  poll-interval: ${TRANSLATION_POLL_INTERVAL:PT0.2S}
+  max-concurrency: ${TRANSLATION_MAX_CONCURRENCY:8}
+  queue-capacity: ${TRANSLATION_QUEUE_CAPACITY:200}
+  qwen:
+    enabled: ${QWEN_TRANSLATION_ENABLED:true}
+    api-key: ${DASHSCOPE_API_KEY:}
+    model: ${QWEN_TRANSLATION_MODEL:qwen-mt-flash}
+    base-url: ${QWEN_TRANSLATION_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
+    connect-timeout: ${QWEN_TRANSLATION_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${QWEN_TRANSLATION_READ_TIMEOUT:PT10S}
+
 # 외부 API egress 프록시(Oilet). 서버에서만 켠다. base URL은 https 그대로 두면 켜졌을 때 http://host:443 으로 자동 변환된다.
 oilet:
   proxy:
