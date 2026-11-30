@@ -301,6 +301,21 @@ voice-ai:
     cleanup-delay: PT1H
     cleanup-initial-delay: PT1H
 
+# #1937 게시글·댓글·장소 자유 입력 텍스트 번역. DASHSCOPE_API_KEY는 서버 시크릿으로만 주입한다.
+translation:
+  request-timeout: ${TRANSLATION_REQUEST_TIMEOUT:PT12S}
+  claim-lease: ${TRANSLATION_CLAIM_LEASE:PT30S}
+  poll-interval: ${TRANSLATION_POLL_INTERVAL:PT0.2S}
+  max-concurrency: ${TRANSLATION_MAX_CONCURRENCY:8}
+  queue-capacity: ${TRANSLATION_QUEUE_CAPACITY:200}
+  qwen:
+    enabled: ${QWEN_TRANSLATION_ENABLED:true}
+    api-key: ${DASHSCOPE_API_KEY:}
+    model: ${QWEN_TRANSLATION_MODEL:qwen-mt-flash}
+    base-url: ${QWEN_TRANSLATION_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
+    connect-timeout: ${QWEN_TRANSLATION_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${QWEN_TRANSLATION_READ_TIMEOUT:PT10S}
+
 gemini:
   enabled: ${GEMINI_ENABLED:false}
   api-key: ${GEMINI_API_KEY:}
