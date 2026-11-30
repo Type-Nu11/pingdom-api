@@ -28,6 +28,10 @@ GEMINI_API_KEY=발급받은_서버_전용_키
 운영에서는 `GEMINI_API_KEY`를 배포 서버의 비밀 환경 설정 또는 Secret Manager로 주입하고, Gemini API 전용·서버
 출발 IP 제한을 적용합니다. `GEMINI_ENABLED`는 키 교체·장애 대응 시 즉시 `false`로 전환하는 kill switch로 사용합니다.
 
+콘텐츠 자동 번역 API(`POST /translations`)는 `DASHSCOPE_API_KEY`가 있을 때만 Qwen-MT를 호출합니다. 키가 없거나
+`QWEN_TRANSLATION_ENABLED=false`이면 저장된 번역만 재사용하고 나머지 항목은 `FAILED`와 원문으로 응답합니다.
+계약은 [콘텐츠 자동 번역 API](api/1937-content-translation.md)를 따릅니다.
+
 `dev` 프로필은 Swagger를 공개하므로 `PINGDOM_DEV_PROFILE_ENABLED=true`를 명시해야만 시작됩니다.
 운영 배포에서는 `SPRING_PROFILES_ACTIVE`에 `dev`를 포함하거나 이 환경 변수를 설정하지 않습니다.
 또한 dev 프로필의 관리자 seed는 기본 비활성화이며, 필요한 개발 환경에서만

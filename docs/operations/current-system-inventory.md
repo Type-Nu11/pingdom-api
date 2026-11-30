@@ -155,7 +155,8 @@ DB claim 또는 idempotency가 있는 작업과 그렇지 않은 정리 작업�
 `DB_URL`, `DB_USERNAME`, `DB_PASSWORD`, `JWT_SECRET`, `MERCHANT_VERIFICATION_ENCRYPTION_KEY`,
 `AWS_S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`다. 이메일·OAuth·FCM을
 사용하는 배포는 해당 provider 설정도 함께 확인한다. Gemini 첫 상담 안내를 사용하는 배포는 `GEMINI_ENABLED`와
-`GEMINI_API_KEY`의 존재 여부만 확인하고 실제 값은 로그나 티켓에 남기지 않는다.
+`GEMINI_API_KEY`의 존재 여부만 확인하고 실제 값은 로그나 티켓에 남기지 않는다. 콘텐츠 자동 번역(#1937)을 사용하는 배포는
+`DASHSCOPE_API_KEY`(Alibaba Cloud Model Studio 싱가포르 리전 키)의 존재 여부만 같은 방식으로 확인한다.
 
 프록시 뒤에서 실행한다면 `TRUSTED_PROXY_IPS_REGEX`가 실제 프록시 대역만 포함하는지 확인한다.
 허용되지 않은 forwarded header는 신뢰하지 않아야 하며, 기본 loopback 설정을 운영에서 그대로 사용하면

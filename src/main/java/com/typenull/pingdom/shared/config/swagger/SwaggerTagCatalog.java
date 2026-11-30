@@ -16,6 +16,7 @@ public final class SwaggerTagCatalog {
     public static final String SCOUT = "스카우트";
     public static final String COMMUNITY_POST = "커뮤니티 게시글";
     public static final String COMMUNITY_REACTION = "댓글·좋아요";
+    public static final String TRANSLATION = "콘텐츠 번역";
     public static final String REPORT = "신고";
     public static final String RESERVATION = "예약";
     public static final String PAYMENT = "결제";
@@ -80,6 +81,7 @@ public final class SwaggerTagCatalog {
             new Section(Group.APP, SCOUT, "스카우트 프로필 및 현장 보고"),
             new Section(Group.APP, COMMUNITY_POST, "게시글 작성·탐색 및 연결 장소 조회"),
             new Section(Group.APP, COMMUNITY_REACTION, "게시글 댓글 및 좋아요"),
+            new Section(Group.APP, TRANSLATION, "게시글·댓글·장소 자유 입력 텍스트 자동 번역"),
             new Section(Group.APP, REPORT, "커뮤니티 게시글 및 댓글 신고"),
             new Section(Group.APP, RESERVATION, "예약 생성·조회 및 취소"),
             new Section(Group.APP, PAYMENT, "결제 내역 및 상세 조회"),
