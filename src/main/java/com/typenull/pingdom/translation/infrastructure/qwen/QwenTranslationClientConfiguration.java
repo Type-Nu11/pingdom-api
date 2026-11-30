@@ -1,6 +1,5 @@
 package com.typenull.pingdom.translation.infrastructure.qwen;
 
-import com.typenull.pingdom.shared.config.proxy.OiletProxyProperties;
 import com.typenull.pingdom.translation.application.TranslationProperties;
 import java.util.concurrent.ArrayBlockingQueue;
 import java.util.concurrent.ExecutorService;
@@ -16,14 +15,13 @@ import org.springframework.web.client.RestClient;
 public class QwenTranslationClientConfiguration {
 
     @Bean
-    RestClient qwenTranslationRestClient(QwenTranslationProperties properties, OiletProxyProperties oiletProxy) {
+    RestClient qwenTranslationRestClient(QwenTranslationProperties properties) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.connectTimeout());
         requestFactory.setReadTimeout(properties.readTimeout());
-        oiletProxy.applyTo(requestFactory);
 
         return RestClient.builder()
-                .baseUrl(oiletProxy.targetUrl(properties.baseUrl()))
+                .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
                 .build();
     }
