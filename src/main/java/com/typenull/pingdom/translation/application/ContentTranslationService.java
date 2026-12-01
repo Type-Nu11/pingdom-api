@@ -104,6 +104,8 @@ public class ContentTranslationService {
     private CompletableFuture<TranslationResult> submit(
             TranslationTarget target, String sourceText, TranslationLanguage language, long deadline) {
         if (!provider.isAvailable()) {
+            log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=provider_unavailable",
+                    target.contentType(), target.field(), language.code());
             return CompletableFuture.completedFuture(failed(target, sourceText));
         }
         try {
