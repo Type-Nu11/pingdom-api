@@ -242,4 +242,45 @@ class ContentTranslationServiceTest {
                 .extracting("errorCode")
                 .isEqualTo(TranslationErrorCode.INVALID_TRANSLATION_FIELD);
     }
+
+    @Test
+    void rejectsAddressTranslationThatChangesLotOrBuildingNumbers() {
+        TranslationTarget address = new TranslationTarget(TranslationContentType.PLACE, 17L, TranslationField.ROAD_ADDRESS);
+        sources.put(address, TranslationSource.of("서울 성동구 연무장길 12-3"));
+        TranslationStore.Claim claim = new TranslationStore.Claim(11L, UUID.randomUUID());
+        when(store.claim(any(), any())).thenReturn(Optional.of(claim));
+        when(provider.translate("서울 성동구 연무장길 12-3", TranslationLanguage.EN))
+                .thenReturn("Yeonmujang-gil 12, Seongdong-gu, Seoul");
+
+        List<TranslationResult> results = service.translate(USER_ID, "en", List.of(address));
+
+        assertThat(results).containsExactly(
+                new TranslationResult(address, TranslationItemStatus.FAILED, "서울 성동구 연무장길 12-3"));
+        verify(store).release(claim);
+        verify(store, never()).complete(any(), anyString());
+    }
+
+    @Test
+    void storesAddressTranslationThatKeepsNumbers() {
+        TranslationTarget address = new TranslationTarget(TranslationContentType.PLACE, 17L, TranslationField.ADDRESS);
+        sources.put(address, TranslationSource.of("서울 성동구 성수동2가 273-13"));
+        TranslationStore.Claim claim = new TranslationStore.Claim(12L, UUID.randomUUID());
+        when(store.claim(any(), any())).thenReturn(Optional.of(claim));
+        when(store.complete(claim, "273-13 Seongsu-dong 2-ga, Seongdong-gu, Seoul")).thenReturn(true);
+        when(provider.translate("서울 성동구 성수동2가 273-13", TranslationLanguage.EN))
+                .thenReturn("273-13 Seongsu-dong 2-ga, Seongdong-gu, Seoul");
+
+        List<TranslationResult> results = service.translate(USER_ID, "en", List.of(address));
+
+        assertThat(results).containsExactly(new TranslationResult(
+                address, TranslationItemStatus.TRANSLATED, "273-13 Seongsu-dong 2-ga, Seongdong-gu, Seoul"));
+    }
+
+    @Test
+    void rejectsFieldNotSupportedByPlaceReview() {
+        TranslationTarget reviewTitle = new TranslationTarget(TranslationContentType.PLACE_REVIEW, 3L, TranslationField.TITLE);
+
+        assertThatThrownBy(() -> service.translate(USER_ID, "en", List.of(reviewTitle)))
+                .isInstanceOf(TranslationException.class);
+    }
 }

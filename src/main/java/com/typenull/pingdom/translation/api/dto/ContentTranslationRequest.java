@@ -25,9 +25,9 @@ public record ContentTranslationRequest(
     public record Item(
             @Schema(description = "콘텐츠 종류", example = "POST", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull TranslationContentType contentType,
-            @Schema(description = "게시글·댓글·장소 ID", example = "101", requiredMode = Schema.RequiredMode.REQUIRED)
+            @Schema(description = "게시글·댓글·장소·장소 리뷰 ID", example = "101", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull @Positive Long contentId,
-            @Schema(description = "필드. POST: TITLE·CONTENT, COMMENT: CONTENT, PLACE: NAME·ADDRESS·DESCRIPTION·TOURIST_SUMMARY",
+            @Schema(description = "필드. POST: TITLE·CONTENT, COMMENT: CONTENT, PLACE: NAME·ADDRESS·ROAD_ADDRESS·JIBUN_ADDRESS·DESCRIPTION·TOURIST_SUMMARY, PLACE_REVIEW: CONTENT",
                     example = "CONTENT", requiredMode = Schema.RequiredMode.REQUIRED)
             @NotNull TranslationField field
     ) {

@@ -6,7 +6,10 @@ import com.typenull.pingdom.community.infrastructure.persistence.CommunityPostCo
 import com.typenull.pingdom.community.infrastructure.persistence.CommunityPostRepository;
 import com.typenull.pingdom.place.domain.place.core.MapPlace;
 import com.typenull.pingdom.place.domain.place.operating.PlaceOperatingStatus;
+import com.typenull.pingdom.place.domain.review.PlaceReview;
+import com.typenull.pingdom.place.domain.review.PlaceReviewVisibilityStatus;
 import com.typenull.pingdom.place.infrastructure.persistence.place.MapPlaceRepository;
+import com.typenull.pingdom.place.infrastructure.persistence.place.PlaceReviewRepository;
 import com.typenull.pingdom.translation.domain.TranslationContentType;
 import com.typenull.pingdom.translation.domain.TranslationField;
 import com.typenull.pingdom.translation.domain.TranslationTarget;
@@ -29,6 +32,8 @@ import org.springframework.transaction.annotation.Transactional;
  *     <li>게시글: 삭제되지 않았고 공개 상태이거나 요청자 본인이 작성한 글</li>
  *     <li>댓글: 숨김되지 않았고 공개 게시글에 속하며, 답글이면 부모 댓글도 숨김되지 않음</li>
  *     <li>장소: 탐색 노출 중이며 영구 폐업이 아닌 장소(관광객 장소 카드와 같은 기준)</li>
+ *     <li>장소 리뷰: 공개(VISIBLE) 리뷰, 또는 요청자 본인의 숨김(HIDDEN) 리뷰(장소 리뷰 목록·내 리뷰 목록과 같은 기준).
+ *     삭제 리뷰는 제외</li>
  * </ul>
  */
 @Component
@@ -38,6 +43,7 @@ public class TranslationSourceResolver {
     private final CommunityPostRepository communityPostRepository;
     private final CommunityPostCommentRepository communityPostCommentRepository;
     private final MapPlaceRepository mapPlaceRepository;
+    private final PlaceReviewRepository placeReviewRepository;
 
     @Transactional(readOnly = true)
     public Map<TranslationTarget, TranslationSource> resolve(long requesterId, Collection<TranslationTarget> targets) {
@@ -45,12 +51,14 @@ public class TranslationSourceResolver {
         Map<Long, CommunityPost> posts = loadPosts(requesterId, idsOf(targets, TranslationContentType.POST));
         Map<Long, CommunityPostComment> comments = loadComments(idsOf(targets, TranslationContentType.COMMENT));
         Map<Long, MapPlace> places = loadPlaces(idsOf(targets, TranslationContentType.PLACE));
+        Map<Long, PlaceReview> reviews = loadReviews(requesterId, idsOf(targets, TranslationContentType.PLACE_REVIEW));
 
         for (TranslationTarget target : targets) {
             TranslationSource source = switch (target.contentType()) {
                 case POST -> postSource(posts.get(target.contentId()), target.field());
                 case COMMENT -> commentSource(comments.get(target.contentId()), target.field());
                 case PLACE -> placeSource(places.get(target.contentId()), target.field());
+                case PLACE_REVIEW -> reviewSource(reviews.get(target.contentId()), target.field());
             };
             if (source != null) {
                 sources.put(target, source);
@@ -119,6 +127,22 @@ public class TranslationSourceResolver {
                 .collect(Collectors.toMap(MapPlace::getId, Function.identity()));
     }
 
+    private Map<Long, PlaceReview> loadReviews(long requesterId, Set<Long> ids) {
+        if (ids.isEmpty()) {
+            return Map.of();
+        }
+        return placeReviewRepository.findAllById(ids).stream()
+                .filter(review -> isViewableReview(review, requesterId))
+                .collect(Collectors.toMap(PlaceReview::getId, Function.identity()));
+    }
+
+    private boolean isViewableReview(PlaceReview review, long requesterId) {
+        PlaceReviewVisibilityStatus status = review.getVisibilityStatus();
+        // 숨김 리뷰는 작성자 본인의 내 리뷰 목록에서만 계속 조회된다.
+        return status == PlaceReviewVisibilityStatus.VISIBLE
+                || (status == PlaceReviewVisibilityStatus.HIDDEN && Objects.equals(review.getUserId(), requesterId));
+    }
+
     private TranslationSource postSource(CommunityPost post, TranslationField field) {
         if (post == null) {
             return null;
@@ -137,6 +161,13 @@ public class TranslationSourceResolver {
         return TranslationSource.of(comment.getContent());
     }
 
+    private TranslationSource reviewSource(PlaceReview review, TranslationField field) {
+        if (review == null || field != TranslationField.CONTENT) {
+            return null;
+        }
+        return TranslationSource.of(review.getContent());
+    }
+
     private TranslationSource placeSource(MapPlace place, TranslationField field) {
         if (place == null) {
             return null;
@@ -144,6 +175,8 @@ public class TranslationSourceResolver {
         return switch (field) {
             case NAME -> new TranslationSource(place.getName(), place.getEnglishName());
             case ADDRESS -> TranslationSource.of(place.getAddress());
+            case ROAD_ADDRESS -> TranslationSource.of(place.getRoadAddress());
+            case JIBUN_ADDRESS -> TranslationSource.of(place.getJibunAddress());
             case DESCRIPTION -> TranslationSource.of(place.getDescription());
             case TOURIST_SUMMARY -> TranslationSource.of(place.getTouristSummary());
             default -> null;
