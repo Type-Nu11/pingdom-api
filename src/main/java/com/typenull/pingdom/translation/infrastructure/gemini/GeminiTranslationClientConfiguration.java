@@ -1,6 +1,5 @@
 package com.typenull.pingdom.translation.infrastructure.gemini;
 
-import com.typenull.pingdom.shared.config.proxy.OiletProxyProperties;
 import java.net.URI;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
@@ -14,13 +13,12 @@ import org.springframework.web.client.RestClient;
 @ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "gemini")
 public class GeminiTranslationClientConfiguration {
 
-    /** 첫 상담 Gemini 클라이언트와 같은 연결 경로(Oilet 설정 포함)를 사용. */
+    /** release에는 Oilet 프록시가 없어(#1830 revert) Gemini API에 직접 연결. */
     @Bean
-    RestClient geminiTranslationRestClient(GeminiTranslationProperties properties, OiletProxyProperties oiletProxy) {
+    RestClient geminiTranslationRestClient(GeminiTranslationProperties properties) {
         SimpleClientHttpRequestFactory requestFactory = new SimpleClientHttpRequestFactory();
         requestFactory.setConnectTimeout(properties.connectTimeout());
         requestFactory.setReadTimeout(properties.readTimeout());
-        oiletProxy.applyTo(requestFactory);
         // 키 값은 남기지 않고 설정 존재 여부와 호출 대상만 남겨 운영 FAILED 원인을 구분.
         log.info("Gemini translation client configured enabled={} apiKeyPresent={} model={} providerHost={}",
                 properties.enabled(), properties.apiKey() != null, properties.model(),
@@ -30,7 +28,7 @@ public class GeminiTranslationClientConfiguration {
                     + "all uncached translations will return FAILED until GEMINI_API_KEY is injected");
         }
         return RestClient.builder()
-                .baseUrl(oiletProxy.targetUrl(properties.baseUrl()))
+                .baseUrl(properties.baseUrl())
                 .requestFactory(requestFactory)
                 .build();
     }
