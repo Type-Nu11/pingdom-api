@@ -301,8 +301,10 @@ voice-ai:
     cleanup-delay: PT1H
     cleanup-initial-delay: PT1H
 
-# #1937 게시글·댓글·장소 자유 입력 텍스트 번역. DASHSCOPE_API_KEY는 서버 시크릿으로만 주입한다.
+# #1937 게시글·댓글·장소 자유 입력 텍스트 번역. 키는 서버 시크릿으로만 주입한다.
+# #1945 Qwen 계정 권한(AccessDenied.Unpurchased)으로 기본 공급자를 gemini로 전환. qwen으로 되돌리려면 TRANSLATION_PROVIDER=qwen.
 translation:
+  provider: ${TRANSLATION_PROVIDER:gemini}
   request-timeout: ${TRANSLATION_REQUEST_TIMEOUT:PT12S}
   claim-lease: ${TRANSLATION_CLAIM_LEASE:PT30S}
   poll-interval: ${TRANSLATION_POLL_INTERVAL:PT0.2S}
@@ -315,6 +317,14 @@ translation:
     base-url: ${QWEN_TRANSLATION_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
     connect-timeout: ${QWEN_TRANSLATION_CONNECT_TIMEOUT:PT2S}
     read-timeout: ${QWEN_TRANSLATION_READ_TIMEOUT:PT10S}
+  gemini:
+    enabled: ${TRANSLATION_GEMINI_ENABLED:true}
+    api-key: ${GEMINI_API_KEY:}
+    model: ${TRANSLATION_GEMINI_MODEL:gemini-3.1-flash-lite}
+    base-url: ${GEMINI_BASE_URL:https://generativelanguage.googleapis.com/v1beta}
+    connect-timeout: ${TRANSLATION_GEMINI_CONNECT_TIMEOUT:PT2S}
+    read-timeout: ${TRANSLATION_GEMINI_READ_TIMEOUT:PT10S}
+    max-output-tokens: ${TRANSLATION_GEMINI_MAX_OUTPUT_TOKENS:4096}
 
 gemini:
   enabled: ${GEMINI_ENABLED:false}
