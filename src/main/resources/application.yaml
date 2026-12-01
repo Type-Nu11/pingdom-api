@@ -302,9 +302,10 @@ voice-ai:
     cleanup-initial-delay: PT1H
 
 # #1937 게시글·댓글·장소 자유 입력 텍스트 번역. 키는 서버 시크릿으로만 주입한다.
-# #1945 Qwen 계정 권한(AccessDenied.Unpurchased)으로 기본 공급자를 gemini로 전환. qwen으로 되돌리려면 TRANSLATION_PROVIDER=qwen.
+# #1945 Qwen 계정 권한(AccessDenied.Unpurchased)으로 기본 공급자를 Amazon Bedrock(Nova Micro)으로 전환.
+# 공급자: bedrock(기본) | gemini | qwen. 바꾼 뒤 앱 컨테이너를 재생성한다.
 translation:
-  provider: ${TRANSLATION_PROVIDER:gemini}
+  provider: ${TRANSLATION_PROVIDER:bedrock}
   request-timeout: ${TRANSLATION_REQUEST_TIMEOUT:PT12S}
   claim-lease: ${TRANSLATION_CLAIM_LEASE:PT30S}
   poll-interval: ${TRANSLATION_POLL_INTERVAL:PT0.2S}
@@ -317,6 +318,14 @@ translation:
     base-url: ${QWEN_TRANSLATION_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
     connect-timeout: ${QWEN_TRANSLATION_CONNECT_TIMEOUT:PT2S}
     read-timeout: ${QWEN_TRANSLATION_READ_TIMEOUT:PT10S}
+  bedrock:
+    enabled: ${TRANSLATION_BEDROCK_ENABLED:true}
+    region: ${TRANSLATION_BEDROCK_REGION:us-east-1}
+    model-id: ${TRANSLATION_BEDROCK_MODEL_ID:amazon.nova-micro-v1:0}
+    # instance-profile: EC2 역할만 사용(운영). default: AWS 기본 provider chain(로컬)
+    credentials-provider: ${TRANSLATION_BEDROCK_CREDENTIALS_PROVIDER:instance-profile}
+    api-call-timeout: ${TRANSLATION_BEDROCK_API_CALL_TIMEOUT:PT10S}
+    max-tokens: ${TRANSLATION_BEDROCK_MAX_TOKENS:4096}
   gemini:
     enabled: ${TRANSLATION_GEMINI_ENABLED:true}
     api-key: ${GEMINI_API_KEY:}

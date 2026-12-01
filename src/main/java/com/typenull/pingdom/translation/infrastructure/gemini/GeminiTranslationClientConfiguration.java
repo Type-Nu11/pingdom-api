@@ -11,7 +11,7 @@ import org.springframework.web.client.RestClient;
 
 @Slf4j
 @Configuration
-@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "gemini", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "gemini")
 public class GeminiTranslationClientConfiguration {
 
     /** 첫 상담 Gemini 클라이언트와 같은 연결 경로(Oilet 설정 포함)를 사용. */

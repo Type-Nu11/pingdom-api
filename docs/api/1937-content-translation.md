@@ -6,8 +6,9 @@
 ## 확정 계약
 
 - `POST /translations`, Bearer JWT 필수. Swagger `app` 그룹의 `콘텐츠 번역` 태그.
-- 번역 공급자: 기본 Gemini `generateContent`(`TRANSLATION_PROVIDER=gemini`). #1945에서 Qwen 계정이 모든 모델에 `AccessDenied.Unpurchased`(403)를 반환해 전환했습니다.
-  `TRANSLATION_PROVIDER=qwen`이면 Alibaba Cloud Model Studio 싱가포르 리전 `qwen-mt-flash`를 사용합니다.
+- 번역 공급자: 기본 Amazon Bedrock Converse `amazon.nova-micro-v1:0`(us-east-1, `TRANSLATION_PROVIDER=bedrock`). #1945에서 Qwen 계정이 모든 모델에 `AccessDenied.Unpurchased`(403)를 반환해 전환했습니다.
+  `TRANSLATION_PROVIDER=gemini`면 Gemini `generateContent`, `qwen`이면 Alibaba Cloud Model Studio 싱가포르 리전 `qwen-mt-flash`를 사용합니다.
+- 공급자를 바꿔도 앱 API와 언어별 저장 번역(`content_translation`)은 그대로입니다. 저장 키는 콘텐츠·필드·원문 해시·언어이며 공급자를 포함하지 않으므로, 이미 저장된 번역은 계속 재사용됩니다.
 - 버튼·고정 카테고리·상태·단위·리뷰 추천 태그 같은 고정 코드는 앱 i18n 범위이며 이 API로 번역하지 않습니다.
 
 ### 요청
@@ -126,7 +127,11 @@
 
 | 환경 변수 | 기본값 | 설명 |
 | --- | --- | --- |
-| `TRANSLATION_PROVIDER` | `gemini` | `gemini` 또는 `qwen`. 바꾼 뒤 앱 컨테이너 재생성 |
+| `TRANSLATION_PROVIDER` | `bedrock` | `bedrock`, `gemini`, `qwen`. 바꾼 뒤 앱 컨테이너 재생성 |
+| `TRANSLATION_BEDROCK_ENABLED` | `true` | Bedrock 번역 kill switch |
+| `TRANSLATION_BEDROCK_REGION` / `TRANSLATION_BEDROCK_MODEL_ID` | `us-east-1` / `amazon.nova-micro-v1:0` | |
+| `TRANSLATION_BEDROCK_CREDENTIALS_PROVIDER` | `instance-profile` | `instance-profile`은 EC2 역할만 사용. `default`는 AWS 기본 provider chain(로컬) |
+| `TRANSLATION_BEDROCK_API_CALL_TIMEOUT` / `TRANSLATION_BEDROCK_MAX_TOKENS` | `PT10S` / `4096` | 잘린 응답(`max_tokens`)은 저장하지 않고 `FAILED` |
 | `GEMINI_API_KEY` | 없음 | 서버 시크릿. 첫 상담 안내와 같은 키. 없으면 공급자를 호출하지 않음 |
 | `TRANSLATION_GEMINI_ENABLED` | `true` | Gemini 번역 kill switch. 첫 상담의 `GEMINI_ENABLED`와 별개 |
 | `TRANSLATION_GEMINI_MODEL` | `gemini-3.5-flash-lite` | 번역 전용 모델 ID. 문제 시 `gemini-3.1-flash-lite`(운영 키로 번역 확인됨)로 교체 |
@@ -143,12 +148,36 @@
 
 Gemini 번역 클라이언트는 첫 상담 Gemini 클라이언트와 같은 연결 설정(`OILET_PROXY_ENABLED` 포함)을 따르고, Qwen 클라이언트는 DashScope에 직접 연결합니다. Gemini에는 원문을 사용자 메시지로만 보내고, 시스템 지시로 번역문만 출력하며 원문 속 지시를 따르지 않고 숫자·주소 번호·URL을 유지하게 합니다. 원문·번역문·API 키는 로그에 남기지 않습니다.
 
+## Bedrock 운영 설정 (#1945)
+
+1. 운영 EC2 인스턴스 역할에 아래 정책을 추가합니다. 서버는 `instance-profile`로 이 역할만 사용하며, env의 S3용 access key는 Bedrock에 쓰지 않습니다.
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Sid": "PingdomTranslationNovaMicro",
+       "Effect": "Allow",
+       "Action": "bedrock:InvokeModel",
+       "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0"
+     }]
+   }
+   ```
+
+2. 앱은 Docker bridge 네트워크에서 실행되므로 IMDSv2 응답 hop limit이 2 이상이어야 컨테이너가 역할 자격 증명을 받습니다.
+   `aws ec2 modify-instance-metadata-options --instance-id <id> --http-tokens required --http-put-response-hop-limit 2`
+3. Amazon Nova 모델은 us-east-1 Bedrock 콘솔의 Model access에서 사용 가능 상태여야 합니다.
+
 ## 운영 FAILED 진단 (#1942)
 
 항목이 `FAILED`이면 아래 로그로 원인을 구분합니다. 키 값은 확인·기록하지 않고 존재 여부만 봅니다.
 
 | 로그 | 의미 |
 | --- | --- |
+| `Bedrock translation client configured enabled=... region=... modelId=... credentialsProvider=...` | 기동 시 1회(`provider=bedrock`). 리전·모델·자격 증명 출처 확인 |
+| `Bedrock translation provider failure httpStatus=... errorCode=...` | Bedrock 오류. `AccessDeniedException`은 IAM `bedrock:InvokeModel` 또는 모델 접근 미승인, `ThrottlingException`은 한도 |
+| `Bedrock translation provider unreachable causeType=...` | 자격 증명 조회 실패(컨테이너에서 IMDS 접근 불가) 또는 연결·timeout |
+| `Bedrock translation provider call outcome=... stopReason=...` | 호출 결과. `end_turn`이 아니면 번역문을 저장하지 않음 |
 | `Gemini translation client configured enabled=... apiKeyPresent=... model=... providerHost=...` | 기동 시 1회(`provider=gemini`). 키 주입·kill switch·모델 확인 |
 | `Gemini translation provider failure httpStatus=... errorCode=...` | Gemini HTTP 오류. `errorCode`는 `PERMISSION_DENIED`·`RESOURCE_EXHAUSTED` 같은 status만 남김 |
 | `Gemini translation provider call outcome=... finishReason=...` | 호출 결과. `finishReason`이 `STOP`이 아니면 번역문을 저장하지 않음 |
@@ -165,6 +194,6 @@ Gemini 번역 클라이언트는 첫 상담 Gemini 클라이언트와 같은 연
 
 ## 검증 범위
 
-- 단위: 저장 결과 재사용, 동시 claim 대기, 대기 시간 초과, 일부 실패, 같은 언어·현지화 표기, 중복 항목, 조회 권한, Qwen·Gemini 요청 형식, Gemini 사고 파트 제외·잘린 응답 거부.
+- 단위: 저장 결과 재사용, 동시 claim 대기, 대기 시간 초과, 일부 실패, 같은 언어·현지화 표기, 중복 항목, 조회 권한, Bedrock·Qwen·Gemini 요청 형식, 잘린 응답 거부, Bedrock 접근 거부 전파.
 - PostgreSQL: 동시 12요청 중 claim 1건, 완료 후 재claim 없음, 실패 해제 후 재시도, lease 만료 인계, 원문 수정·언어별 분리.
-- 실제 Gemini·DashScope 호출은 키가 필요하므로 배포 환경에서 수동 확인 범위입니다.
+- 실제 Bedrock·Gemini·DashScope 호출은 자격 증명이 필요하므로 배포 환경에서 수동 확인 범위입니다.

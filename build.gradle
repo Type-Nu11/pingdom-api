@@ -53,6 +53,8 @@ dependencies {
     implementation 'com.postmarkapp:postmark:1.13.0'
     implementation 'io.jsonwebtoken:jjwt-api:0.12.6'
     implementation 'io.awspring.cloud:spring-cloud-aws-starter-s3:3.3.0'
+    // #1945 콘텐츠 번역 공급자(Amazon Bedrock Converse). S3 starter가 쓰는 AWS SDK v2와 같은 버전을 맞춘다.
+    implementation 'software.amazon.awssdk:bedrockruntime:2.29.52'
     implementation 'com.google.firebase:firebase-admin:9.3.0'
     implementation 'com.openhtmltopdf:openhtmltopdf-pdfbox:1.0.10'
     compileOnly 'org.projectlombok:lombok'

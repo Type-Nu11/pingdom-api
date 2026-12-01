@@ -23,7 +23,7 @@ import org.springframework.web.client.RestClientResponseException;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "gemini", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "gemini")
 public class GeminiTranslationClient implements TranslationProvider {
 
     static final String SYSTEM_INSTRUCTION = """
