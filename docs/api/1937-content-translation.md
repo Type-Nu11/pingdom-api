@@ -118,7 +118,21 @@
 | `TRANSLATION_CLAIM_LEASE` | `PT30S` | connect+read timeout보다 길게 유지 |
 | `TRANSLATION_MAX_CONCURRENCY` / `TRANSLATION_QUEUE_CAPACITY` | `8` / `200` | 인스턴스당 공급자 호출 제한 |
 
-Oilet egress 프록시가 켜져 있으면 다른 외부 API와 같이 프록시를 경유합니다. 원문·번역문·API 키는 로그에 남기지 않습니다.
+번역 클라이언트는 Oilet 프록시를 쓰지 않고 DashScope에 직접 연결합니다(release는 #1830에서 Oilet 적용을 되돌림). 원문·번역문·API 키는 로그에 남기지 않습니다.
+
+## 운영 FAILED 진단 (#1942)
+
+항목이 `FAILED`이면 아래 로그로 원인을 구분합니다. 키 값은 확인·기록하지 않고 존재 여부만 봅니다.
+
+| 로그 | 의미 |
+| --- | --- |
+| `Qwen translation client configured enabled=... apiKeyPresent=... providerHost=...` | 기동 시 1회. 키 주입·kill switch·호출 대상 확인 |
+| `Content translation failed ... reason=provider_unavailable` | `QWEN_TRANSLATION_ENABLED=false` 또는 `DASHSCOPE_API_KEY` 미주입. 공급자 미호출 |
+| `Qwen translation provider failure httpStatus=...` | 공급자 HTTP 오류(401 키 오류, 429 한도 등) |
+| `Qwen translation provider unreachable causeType=...` | 연결 실패. 서버의 `dashscope-intl.aliyuncs.com` 아웃바운드 연결 확인 |
+| `Content translation rejected reason=queue_full` | 인스턴스 대기열 초과 |
+
+저장된 번역 재사용은 공급자를 호출하지 않으므로, 신규 호출 검증은 `content_translation`에 없는 원문·언어 조합으로 합니다.
 
 ## 검증 범위
 

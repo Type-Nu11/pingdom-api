@@ -11,6 +11,7 @@ import lombok.extern.slf4j.Slf4j;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -53,6 +54,11 @@ public class QwenMtTranslationClient implements TranslationProvider {
         } catch (RestClientResponseException exception) {
             log.warn("Qwen translation provider failure httpStatus={} model={} elapsedMs={}",
                     exception.getStatusCode().value(), properties.model(), elapsedMillis(started));
+            throw exception;
+        } catch (ResourceAccessException exception) {
+            Throwable cause = exception.getMostSpecificCause();
+            log.warn("Qwen translation provider unreachable causeType={} model={} elapsedMs={}",
+                    cause.getClass().getSimpleName(), properties.model(), elapsedMillis(started));
             throw exception;
         }
         String text = response == null ? null

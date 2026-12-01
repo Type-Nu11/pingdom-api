@@ -16,6 +16,8 @@ import org.springframework.http.HttpMethod;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
 import org.springframework.test.web.client.MockRestServiceServer;
+import java.io.IOException;
+import org.springframework.web.client.ResourceAccessException;
 import org.springframework.web.client.RestClient;
 import org.springframework.web.client.RestClientResponseException;
 
@@ -56,6 +58,20 @@ class QwenMtTranslationClientTest {
 
         assertThatThrownBy(() -> client.translate("본문", TranslationLanguage.EN))
                 .isInstanceOf(RestClientResponseException.class);
+    }
+
+    @Test
+    void propagatesProviderConnectionFailure() {
+        RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
+        MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();
+        server.expect(requestTo(BASE_URL + "/chat/completions"))
+                .andRespond(request -> {
+                    throw new IOException("Connection refused");
+                });
+        QwenMtTranslationClient client = new QwenMtTranslationClient(builder.build(), properties("test-key"));
+
+        assertThatThrownBy(() -> client.translate("본문", TranslationLanguage.EN))
+                .isInstanceOf(ResourceAccessException.class);
     }
 
     @Test
