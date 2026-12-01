@@ -28,7 +28,7 @@
 | --- | --- |
 | `targetLanguage` | 필수. 아래 지원 언어 코드. 대소문자·`_`/`-` 차이는 허용(`ZH_tw` → `zh-TW`) |
 | `items` | 1~30개. 같은 항목을 중복해도 공급자는 한 번만 호출하고 응답은 요청 순서·개수 그대로 |
-| `contentType` / `field` | `POST`: `TITLE`, `CONTENT` · `COMMENT`: `CONTENT` · `PLACE`: `NAME`, `ADDRESS`, `DESCRIPTION`, `TOURIST_SUMMARY` |
+| `contentType` / `field` | `POST`: `TITLE`, `CONTENT` · `COMMENT`: `CONTENT` · `PLACE`: `NAME`, `ADDRESS`, `ROAD_ADDRESS`, `JIBUN_ADDRESS`, `DESCRIPTION`, `TOURIST_SUMMARY` · `PLACE_REVIEW`: `CONTENT` (#1945) |
 | `contentId` | 양수 |
 
 ### 지원 언어 코드
@@ -86,11 +86,27 @@
 - 게시글: 삭제되지 않았고 공개 상태이거나 요청자 본인 글(본인 글 목록처럼 숨김 글 포함).
 - 댓글: 숨김되지 않았고 공개 게시글에 속하며, 답글이면 부모 댓글도 숨김되지 않음.
 - 장소: 탐색 노출(`VISIBLE`)이며 영구 폐업이 아닌 장소(관광객 장소 카드와 같은 기준).
+- 장소 리뷰(#1945): 공개(`VISIBLE`) 리뷰, 또는 요청자 본인의 숨김(`HIDDEN`) 리뷰. 삭제(`DELETED`) 리뷰는 제외합니다.
+  장소 리뷰 목록·내 리뷰 목록과 같은 기준입니다. `PLACE_REVIEW`의 `contentId`는 장소 리뷰 ID이며 커뮤니티 댓글 ID와 다릅니다.
+
+## 주소 필드 계약 (#1945)
+
+앱은 화면에 실제로 표시한 주소 필드를 그대로 요청합니다. 장소 응답의 각 주소 값과 번역 필드는 1:1입니다.
+
+| 장소 응답 필드 | 번역 `field` |
+| --- | --- |
+| `address` (대표 주소) | `ADDRESS` |
+| `roadAddress` | `ROAD_ADDRESS` |
+| `jibunAddress` | `JIBUN_ADDRESS` |
+
+- 값이 비어 있는 주소 필드는 `ORIGINAL`, `text: null`입니다.
+- 번지·건물 번호·우편번호 보존: 원문의 숫자 묶음(예: `273-13`의 `273`, `13`)이 번역문에 모두 그대로 있어야 합니다.
+  하나라도 빠지거나 바뀌면 저장하지 않고 `FAILED`와 원문을 반환하며, 로그에 `reason=address_number_mismatch`를 남깁니다.
 
 ## 원문 우선순위와 같은 언어 처리
 
 1. 장소 `NAME`은 `targetLanguage=en`이고 영문명(`english_name`)이 있으면 공급자 없이 `LOCALIZED`로 반환합니다.
-   주소는 현재 저장된 현지화 표기가 없어 번역합니다. `ADDRESS`는 장소의 대표 `address` 값입니다.
+   주소는 현재 저장된 현지화 표기가 없어 번역합니다.
 2. 한글·가나·태국 문자·키릴 문자처럼 문자 체계로 언어가 확정되는 원문이 대상 언어와 같으면 공급자 없이 `ORIGINAL`입니다.
 3. 라틴 문자·한자처럼 여러 언어가 공유하는 원문은 공급자를 호출하고, 결과가 원문과 같으면 `ORIGINAL`로 반환합니다.
 
