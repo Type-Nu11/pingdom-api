@@ -129,7 +129,7 @@
 | `TRANSLATION_PROVIDER` | `gemini` | `gemini` 또는 `qwen`. 바꾼 뒤 앱 컨테이너 재생성 |
 | `GEMINI_API_KEY` | 없음 | 서버 시크릿. 첫 상담 안내와 같은 키. 없으면 공급자를 호출하지 않음 |
 | `TRANSLATION_GEMINI_ENABLED` | `true` | Gemini 번역 kill switch. 첫 상담의 `GEMINI_ENABLED`와 별개 |
-| `TRANSLATION_GEMINI_MODEL` | `gemini-3.1-flash-lite` | 번역 전용 모델 ID |
+| `TRANSLATION_GEMINI_MODEL` | `gemini-3.5-flash-lite` | 번역 전용 모델 ID. 문제 시 `gemini-3.1-flash-lite`(운영 키로 번역 확인됨)로 교체 |
 | `TRANSLATION_GEMINI_CONNECT_TIMEOUT` / `TRANSLATION_GEMINI_READ_TIMEOUT` | `PT2S` / `PT10S` | |
 | `TRANSLATION_GEMINI_MAX_OUTPUT_TOKENS` | `4096` | 잘린 응답(`MAX_TOKENS`)은 저장하지 않고 `FAILED` |
 | `DASHSCOPE_API_KEY` | 없음 | 서버 시크릿. 없으면 공급자를 호출하지 않음 |

@@ -19,7 +19,7 @@ public record GeminiTranslationProperties(
 ) {
 
     private static final String DEFAULT_BASE_URL = "https://generativelanguage.googleapis.com/v1beta";
-    private static final String DEFAULT_MODEL = "gemini-3.1-flash-lite";
+    private static final String DEFAULT_MODEL = "gemini-3.5-flash-lite";
 
     public GeminiTranslationProperties {
         enabled = Boolean.TRUE.equals(enabled);
