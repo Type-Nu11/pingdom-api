@@ -147,6 +147,9 @@
 | `Qwen translation provider failure httpStatus=...` | 공급자 HTTP 오류(401 키 오류, 429 한도 등) |
 | `Qwen translation provider unreachable causeType=...` | 연결 실패. 서버의 `dashscope-intl.aliyuncs.com` 아웃바운드 연결 확인 |
 | `Content translation rejected reason=queue_full` | 인스턴스 대기열 초과 |
+| `Qwen translation provider unavailable reason=api_key_missing` | 기동 시 경고(#1945). 활성인데 키가 없어 캐시 없는 번역이 모두 FAILED. 배포 성공과 무관하게 env 파일 확인 |
+| `Content translation failed ... reason=request_timeout elapsedMs=... providerItems=...` | 요청 기한(`TRANSLATION_REQUEST_TIMEOUT`, 기본 12초) 초과(#1945). 공급자 호출은 백그라운드에서 계속돼 다음 요청이 저장 결과를 재사용 |
+| `Content translation failed ... reason=claim_wait_timeout` | 다른 요청이 같은 항목을 번역 중이라 기다리다 기한 초과(#1945) |
 
 저장된 번역 재사용은 공급자를 호출하지 않으므로, 신규 호출 검증은 `content_translation`에 없는 원문·언어 조합으로 합니다.
 

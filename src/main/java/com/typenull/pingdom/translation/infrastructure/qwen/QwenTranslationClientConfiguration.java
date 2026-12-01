@@ -25,6 +25,11 @@ public class QwenTranslationClientConfiguration {
         // 키 값은 남기지 않고 설정 존재 여부와 호출 대상만 남겨 운영 FAILED 원인을 구분.
         log.info("Qwen translation client configured enabled={} apiKeyPresent={} providerHost={}",
                 properties.enabled(), properties.apiKey() != null, URI.create(properties.baseUrl()).getHost());
+        if (properties.enabled() && properties.apiKey() == null) {
+            // 배포는 readiness만 보고 성공하므로, 키 누락으로 모든 번역이 FAILED가 되는 상태를 기동 시 경고로 드러낸다.
+            log.warn("Qwen translation provider unavailable reason=api_key_missing; "
+                    + "all uncached translations will return FAILED until DASHSCOPE_API_KEY is injected");
+        }
 
         return RestClient.builder()
                 .baseUrl(properties.baseUrl())

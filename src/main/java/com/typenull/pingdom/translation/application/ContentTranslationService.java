@@ -66,7 +66,8 @@ public class ContentTranslationService {
 
         List<TranslationTarget> distinctTargets = new ArrayList<>(new LinkedHashSet<>(targets));
         Map<TranslationTarget, TranslationSource> sources = sourceResolver.resolve(requesterId, distinctTargets);
-        long deadline = System.nanoTime() + properties.requestTimeout().toNanos();
+        long startedAt = System.nanoTime();
+        long deadline = startedAt + properties.requestTimeout().toNanos();
 
         Map<TranslationTarget, TranslationResult> results = new LinkedHashMap<>();
         Map<TranslationTarget, CompletableFuture<TranslationResult>> pending = new LinkedHashMap<>();
@@ -79,7 +80,9 @@ public class ContentTranslationService {
                 pending.put(target, submit(target, source.text(), language, deadline));
             }
         }
-        pending.forEach((target, future) -> results.put(target, await(target, sources.get(target).text(), future, deadline)));
+        int providerItems = pending.size();
+        pending.forEach((target, future) -> results.put(target,
+                await(target, sources.get(target).text(), language, future, startedAt, deadline, providerItems)));
 
         return targets.stream().map(results::get).toList();
     }
@@ -134,12 +137,16 @@ public class ContentTranslationService {
             }
             long remaining = deadline - System.nanoTime();
             if (remaining <= 0) {
+                log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=claim_wait_timeout",
+                        target.contentType(), target.field(), language.code());
                 return failed(target, sourceText);
             }
             try {
                 TimeUnit.NANOSECONDS.sleep(Math.min(remaining, properties.pollInterval().toNanos()));
             } catch (InterruptedException exception) {
                 Thread.currentThread().interrupt();
+                log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=interrupted",
+                        target.contentType(), target.field(), language.code());
                 return failed(target, sourceText);
             }
         }
@@ -177,19 +184,34 @@ public class ContentTranslationService {
     }
 
     private TranslationResult await(
-            TranslationTarget target, String sourceText, CompletableFuture<TranslationResult> future, long deadline) {
+            TranslationTarget target,
+            String sourceText,
+            TranslationLanguage language,
+            CompletableFuture<TranslationResult> future,
+            long startedAt,
+            long deadline,
+            int providerItems
+    ) {
         try {
             long remaining = Math.max(0, deadline - System.nanoTime());
             return future.get(remaining, TimeUnit.NANOSECONDS);
         } catch (TimeoutException exception) {
             // 공급자 호출은 백그라운드에서 끝까지 진행해 결과를 저장하고, 다음 조회가 저장 결과를 재사용한다.
+            // 공급자 오류와 구분하도록 요청 대기 시간과 공급자 대상 항목 수를 남긴다.
+            log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=request_timeout "
+                            + "elapsedMs={} providerItems={}",
+                    target.contentType(), target.field(), language.code(),
+                    TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - startedAt), providerItems);
             return failed(target, sourceText);
         } catch (InterruptedException exception) {
             Thread.currentThread().interrupt();
+            log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=interrupted",
+                    target.contentType(), target.field(), language.code());
             return failed(target, sourceText);
         } catch (ExecutionException exception) {
-            log.warn("Content translation failed contentType={} field={} exceptionType={}",
-                    target.contentType(), target.field(), exception.getCause().getClass().getSimpleName());
+            log.warn("Content translation failed contentType={} field={} targetLanguage={} exceptionType={}",
+                    target.contentType(), target.field(), language.code(),
+                    exception.getCause().getClass().getSimpleName());
             return failed(target, sourceText);
         }
     }
