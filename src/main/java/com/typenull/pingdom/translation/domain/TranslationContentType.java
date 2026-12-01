@@ -10,9 +10,13 @@ public enum TranslationContentType {
     PLACE(EnumSet.of(
             TranslationField.NAME,
             TranslationField.ADDRESS,
+            TranslationField.ROAD_ADDRESS,
+            TranslationField.JIBUN_ADDRESS,
             TranslationField.DESCRIPTION,
             TranslationField.TOURIST_SUMMARY
-    ));
+    )),
+    /** 장소 리뷰. 커뮤니티 댓글(COMMENT)과 다른 데이터이며 ID 공간도 다름. */
+    PLACE_REVIEW(EnumSet.of(TranslationField.CONTENT));
 
     private final Set<TranslationField> fields;
 

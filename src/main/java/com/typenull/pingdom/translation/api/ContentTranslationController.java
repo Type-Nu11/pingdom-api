@@ -45,9 +45,10 @@ public class ContentTranslationController {
     private final ContentTranslationService contentTranslationService;
 
     @PostMapping
-    @Operation(summary = "게시글·댓글·장소 텍스트 일괄 번역", description = """
-            피드 카드·지도 바텀 시트에 표시되는 자유 입력 텍스트를 대상 언어로 번역합니다.
+    @Operation(summary = "게시글·댓글·장소·장소 리뷰 텍스트 일괄 번역", description = """
+            피드 카드·지도 바텀 시트·장소 상세에 표시되는 자유 입력 텍스트를 대상 언어로 번역합니다.
             요청자가 조회할 수 있는 원문만 번역하며, 같은 원문 버전·대상 언어의 번역은 저장해 재사용합니다.
+            주소는 화면에 표시한 필드(ADDRESS·ROAD_ADDRESS·JIBUN_ADDRESS)를 요청하며, 번지·건물 번호가 바뀐 번역은 FAILED입니다.
             일부 항목이 실패해도 200으로 응답하고 항목별 status로 구분합니다. 버튼·고정 카테고리·상태·단위는 앱 i18n 범위입니다.""")
     @ApiResponses({
             @ApiResponse(responseCode = "200", description = "항목별 번역 결과", useReturnTypeSchema = true),

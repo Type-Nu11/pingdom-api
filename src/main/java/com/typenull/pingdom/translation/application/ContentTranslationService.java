@@ -1,5 +1,6 @@
 package com.typenull.pingdom.translation.application;
 
+import com.typenull.pingdom.translation.domain.AddressNumberGuard;
 import com.typenull.pingdom.translation.domain.SourceLanguageDetector;
 import com.typenull.pingdom.translation.domain.TranslationItemStatus;
 import com.typenull.pingdom.translation.domain.TranslationKey;
@@ -158,6 +159,13 @@ public class ContentTranslationService {
         if (translatedText == null || translatedText.isBlank()) {
             store.release(claim);
             log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=empty_result",
+                    target.contentType(), target.field(), language.code());
+            return failed(target, sourceText);
+        }
+        if (target.field().isAddress() && !AddressNumberGuard.preserves(sourceText, translatedText)) {
+            // 번지·건물 번호가 바뀐 주소는 길 찾기를 틀리게 하므로 저장하지 않고 원문을 보여 준다.
+            store.release(claim);
+            log.warn("Content translation failed contentType={} field={} targetLanguage={} reason=address_number_mismatch",
                     target.contentType(), target.field(), language.code());
             return failed(target, sourceText);
         }
