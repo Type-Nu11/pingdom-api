@@ -156,8 +156,8 @@ DB claim 또는 idempotency가 있는 작업과 그렇지 않은 정리 작업�
 `AWS_S3_BUCKET`, `AWS_REGION`, `AWS_ACCESS_KEY_ID`, `AWS_SECRET_ACCESS_KEY`다. 이메일·OAuth·FCM을
 사용하는 배포는 해당 provider 설정도 함께 확인한다. Gemini 첫 상담 안내를 사용하는 배포는 `GEMINI_ENABLED`와
 `GEMINI_API_KEY`의 존재 여부만 확인하고 실제 값은 로그나 티켓에 남기지 않는다. 콘텐츠 자동 번역(#1937)을 사용하는 배포는
-기본 공급자 Amazon Bedrock(us-east-1 `amazon.nova-micro-v1:0`)은 키 대신 EC2 인스턴스 역할의 `bedrock:InvokeModel` 권한과
-IMDSv2 hop limit 2를 확인한다. `TRANSLATION_PROVIDER=gemini`면 `GEMINI_API_KEY`, `qwen`이면 `DASHSCOPE_API_KEY`의 존재 여부만 같은 방식으로 확인한다.
+기본 공급자 Anthropic(`claude-haiku-5-5`)은 `ANTHROPIC_API_KEY`의 존재 여부만 같은 방식으로 확인한다.
+`TRANSLATION_PROVIDER=bedrock`이면 EC2 인스턴스 역할의 `bedrock:InvokeModel` 권한과 IMDSv2 hop limit 2를, `gemini`면 `GEMINI_API_KEY`, `qwen`이면 `DASHSCOPE_API_KEY`의 존재 여부만 같은 방식으로 확인한다.
 
 프록시 뒤에서 실행한다면 `TRUSTED_PROXY_IPS_REGEX`가 실제 프록시 대역만 포함하는지 확인한다.
 허용되지 않은 forwarded header는 신뢰하지 않아야 하며, 기본 loopback 설정을 운영에서 그대로 사용하면

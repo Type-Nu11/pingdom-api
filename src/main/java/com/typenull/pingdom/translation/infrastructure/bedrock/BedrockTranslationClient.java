@@ -26,7 +26,7 @@ import software.amazon.awssdk.services.bedrockruntime.model.SystemContentBlock;
  */
 @Slf4j
 @Component
-@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "bedrock", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "bedrock")
 public class BedrockTranslationClient implements TranslationProvider {
 
     static final String SYSTEM_INSTRUCTION = """

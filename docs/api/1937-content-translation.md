@@ -6,8 +6,9 @@
 ## 확정 계약
 
 - `POST /translations`, Bearer JWT 필수. Swagger `app` 그룹의 `콘텐츠 번역` 태그.
-- 번역 공급자: 기본 Amazon Bedrock Converse `amazon.nova-micro-v1:0`(us-east-1, `TRANSLATION_PROVIDER=bedrock`). #1945에서 Qwen 계정이 모든 모델에 `AccessDenied.Unpurchased`(403)를 반환해 전환했습니다.
-  `TRANSLATION_PROVIDER=gemini`면 Gemini `generateContent`, `qwen`이면 Alibaba Cloud Model Studio 싱가포르 리전 `qwen-mt-flash`를 사용합니다.
+- 번역 공급자: 기본 Anthropic Messages API `claude-haiku-5-5`(공식 Java SDK, `TRANSLATION_PROVIDER=anthropic`). #1945에서 Qwen 계정이 모든 모델에 `AccessDenied.Unpurchased`(403)를 반환해 전환했습니다.
+  thinking은 끄고 effort `low`로 호출하며, `end_turn`이 아닌 응답(`max_tokens`, `refusal`)은 저장하지 않고 `FAILED`입니다.
+  `TRANSLATION_PROVIDER=bedrock`이면 Amazon Bedrock Nova Micro, `gemini`면 Gemini, `qwen`이면 Qwen-MT를 사용합니다.
 - 공급자를 바꿔도 앱 API와 언어별 저장 번역(`content_translation`)은 그대로입니다. 저장 키는 콘텐츠·필드·원문 해시·언어이며 공급자를 포함하지 않으므로, 이미 저장된 번역은 계속 재사용됩니다.
 - 버튼·고정 카테고리·상태·단위·리뷰 추천 태그 같은 고정 코드는 앱 i18n 범위이며 이 API로 번역하지 않습니다.
 
@@ -127,7 +128,12 @@
 
 | 환경 변수 | 기본값 | 설명 |
 | --- | --- | --- |
-| `TRANSLATION_PROVIDER` | `bedrock` | `bedrock`, `gemini`, `qwen`. 바꾼 뒤 앱 컨테이너 재생성 |
+| `TRANSLATION_PROVIDER` | `anthropic` | `anthropic`, `bedrock`, `gemini`, `qwen`. 바꾼 뒤 앱 컨테이너 재생성 |
+| `ANTHROPIC_API_KEY` | 없음 | 서버 시크릿. 없으면 공급자를 호출하지 않음 |
+| `TRANSLATION_ANTHROPIC_ENABLED` | `true` | Anthropic 번역 kill switch |
+| `TRANSLATION_ANTHROPIC_MODEL` | `claude-haiku-5-5` | |
+| `TRANSLATION_ANTHROPIC_TIMEOUT` / `TRANSLATION_ANTHROPIC_MAX_RETRIES` | `PT10S` / `1` | SDK 요청 timeout·재시도(429·5xx·연결 오류) |
+| `TRANSLATION_ANTHROPIC_MAX_TOKENS` | `4096` | |
 | `TRANSLATION_BEDROCK_ENABLED` | `true` | Bedrock 번역 kill switch |
 | `TRANSLATION_BEDROCK_REGION` / `TRANSLATION_BEDROCK_MODEL_ID` | `us-east-1` / `amazon.nova-micro-v1:0` | |
 | `TRANSLATION_BEDROCK_CREDENTIALS_PROVIDER` | `instance-profile` | `instance-profile`은 EC2 역할만 사용. `default`는 AWS 기본 provider chain(로컬) |
@@ -174,6 +180,9 @@ Gemini 번역 클라이언트는 첫 상담 Gemini 클라이언트와 같은 연
 
 | 로그 | 의미 |
 | --- | --- |
+| `Anthropic translation client configured enabled=... apiKeyPresent=... model=...` | 기동 시 1회(`provider=anthropic`). 키 주입·모델 확인. 키가 없으면 `reason=api_key_missing` WARN |
+| `Anthropic translation provider failure httpStatus=... errorCode=...` | Anthropic API 오류. `errorCode`는 `AUTHENTICATION_ERROR`(401), `PERMISSION_ERROR`(403), `BILLING_ERROR`(402), `RATE_LIMIT_ERROR`(429) 등 오류 유형만 남김 |
+| `Anthropic translation provider call outcome=... stopReason=...` | 호출 결과. `end_turn`이 아니면 번역문을 저장하지 않음 |
 | `Bedrock translation client configured enabled=... region=... modelId=... credentialsProvider=...` | 기동 시 1회(`provider=bedrock`). 리전·모델·자격 증명 출처 확인 |
 | `Bedrock translation provider failure httpStatus=... errorCode=...` | Bedrock 오류. `AccessDeniedException`은 IAM `bedrock:InvokeModel` 또는 모델 접근 미승인, `ThrottlingException`은 한도 |
 | `Bedrock translation provider unreachable causeType=...` | 자격 증명 조회 실패(컨테이너에서 IMDS 접근 불가) 또는 연결·timeout |
@@ -194,6 +203,6 @@ Gemini 번역 클라이언트는 첫 상담 Gemini 클라이언트와 같은 연
 
 ## 검증 범위
 
-- 단위: 저장 결과 재사용, 동시 claim 대기, 대기 시간 초과, 일부 실패, 같은 언어·현지화 표기, 중복 항목, 조회 권한, Bedrock·Qwen·Gemini 요청 형식, 잘린 응답 거부, Bedrock 접근 거부 전파.
+- 단위: 저장 결과 재사용, 동시 claim 대기, 대기 시간 초과, 일부 실패, 같은 언어·현지화 표기, 중복 항목, 조회 권한, Anthropic(로컬 HTTP stub으로 SDK 직렬화 확인)·Bedrock·Qwen·Gemini 요청 형식, 잘린 응답 거부, Bedrock 접근 거부 전파.
 - PostgreSQL: 동시 12요청 중 claim 1건, 완료 후 재claim 없음, 실패 해제 후 재시도, lease 만료 인계, 원문 수정·언어별 분리.
-- 실제 Bedrock·Gemini·DashScope 호출은 자격 증명이 필요하므로 배포 환경에서 수동 확인 범위입니다.
+- 실제 Anthropic·Bedrock·Gemini·DashScope 호출은 자격 증명이 필요하므로 배포 환경에서 수동 확인 범위입니다.

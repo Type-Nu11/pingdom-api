@@ -302,10 +302,10 @@ voice-ai:
     cleanup-initial-delay: PT1H
 
 # #1937 게시글·댓글·장소 자유 입력 텍스트 번역. 키는 서버 시크릿으로만 주입한다.
-# #1945 Qwen 계정 권한(AccessDenied.Unpurchased)으로 기본 공급자를 Amazon Bedrock(Nova Micro)으로 전환.
-# 공급자: bedrock(기본) | gemini | qwen. 바꾼 뒤 앱 컨테이너를 재생성한다.
+# #1945 Qwen 계정 권한(AccessDenied.Unpurchased)으로 기본 공급자를 Anthropic Claude Haiku 5.5로 전환.
+# 공급자: anthropic(기본) | bedrock | gemini | qwen. 바꾼 뒤 앱 컨테이너를 재생성한다.
 translation:
-  provider: ${TRANSLATION_PROVIDER:bedrock}
+  provider: ${TRANSLATION_PROVIDER:anthropic}
   request-timeout: ${TRANSLATION_REQUEST_TIMEOUT:PT12S}
   claim-lease: ${TRANSLATION_CLAIM_LEASE:PT30S}
   poll-interval: ${TRANSLATION_POLL_INTERVAL:PT0.2S}
@@ -318,6 +318,14 @@ translation:
     base-url: ${QWEN_TRANSLATION_BASE_URL:https://dashscope-intl.aliyuncs.com/compatible-mode/v1}
     connect-timeout: ${QWEN_TRANSLATION_CONNECT_TIMEOUT:PT2S}
     read-timeout: ${QWEN_TRANSLATION_READ_TIMEOUT:PT10S}
+  anthropic:
+    enabled: ${TRANSLATION_ANTHROPIC_ENABLED:true}
+    api-key: ${ANTHROPIC_API_KEY:}
+    model: ${TRANSLATION_ANTHROPIC_MODEL:claude-haiku-5-5}
+    base-url: ${TRANSLATION_ANTHROPIC_BASE_URL:https://api.anthropic.com}
+    timeout: ${TRANSLATION_ANTHROPIC_TIMEOUT:PT10S}
+    max-retries: ${TRANSLATION_ANTHROPIC_MAX_RETRIES:1}
+    max-tokens: ${TRANSLATION_ANTHROPIC_MAX_TOKENS:4096}
   bedrock:
     enabled: ${TRANSLATION_BEDROCK_ENABLED:true}
     region: ${TRANSLATION_BEDROCK_REGION:us-east-1}

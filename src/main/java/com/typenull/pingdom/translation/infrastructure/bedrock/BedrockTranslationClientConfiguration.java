@@ -13,7 +13,7 @@ import software.amazon.awssdk.services.bedrockruntime.BedrockRuntimeClient;
 
 @Slf4j
 @Configuration
-@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "bedrock", matchIfMissing = true)
+@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "bedrock")
 public class BedrockTranslationClientConfiguration {
 
     @Bean(destroyMethod = "close")
