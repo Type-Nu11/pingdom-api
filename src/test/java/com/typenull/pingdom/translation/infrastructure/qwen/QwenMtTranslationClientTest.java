@@ -61,6 +61,19 @@ class QwenMtTranslationClientTest {
     }
 
     @Test
+    void extractsOnlySafeProviderErrorCode() {
+        assertThat(QwenMtTranslationClient.providerErrorCode(
+                "{\"error\":{\"code\":\"AccessDenied.Unpurchased\",\"message\":\"m\",\"type\":\"x\"}}"))
+                .isEqualTo("AccessDenied.Unpurchased");
+        assertThat(QwenMtTranslationClient.providerErrorCode("{\"code\":\"Arrearage\",\"message\":\"m\"}"))
+                .isEqualTo("Arrearage");
+        assertThat(QwenMtTranslationClient.providerErrorCode("{\"error\":{\"code\":\"bad code with spaces\"}}"))
+                .isEqualTo("unknown");
+        assertThat(QwenMtTranslationClient.providerErrorCode("<html>forbidden</html>")).isEqualTo("unknown");
+        assertThat(QwenMtTranslationClient.providerErrorCode("")).isEqualTo("unknown");
+    }
+
+    @Test
     void propagatesProviderConnectionFailure() {
         RestClient.Builder builder = RestClient.builder().baseUrl(BASE_URL);
         MockRestServiceServer server = MockRestServiceServer.bindTo(builder).build();

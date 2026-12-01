@@ -9,6 +9,7 @@ import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.timeout;
 import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
@@ -128,6 +129,26 @@ class ContentTranslationServiceTest {
 
         assertThat(results.getFirst())
                 .isEqualTo(new TranslationResult(POST_CONTENT, TranslationItemStatus.FAILED, "루프탑 전망이 좋아요"));
+    }
+
+    @Test
+    void returnsFailedAtRequestDeadlineAndStoresSlowProviderResultInBackground() {
+        sources.put(POST_CONTENT, TranslationSource.of("루프탑 전망이 좋아요"));
+        TranslationStore.Claim claim = new TranslationStore.Claim(11L, UUID.randomUUID());
+        when(store.claim(any(), any())).thenReturn(Optional.of(claim));
+        when(store.complete(claim, "Great rooftop view")).thenReturn(true);
+        when(provider.translate("루프탑 전망이 좋아요", TranslationLanguage.EN)).thenAnswer(invocation -> {
+            Thread.sleep(800);
+            return "Great rooftop view";
+        });
+
+        long startedAt = System.nanoTime();
+        List<TranslationResult> results = service.translate(USER_ID, "en", List.of(POST_CONTENT));
+
+        assertThat(Duration.ofNanos(System.nanoTime() - startedAt)).isLessThan(Duration.ofMillis(800));
+        assertThat(results.getFirst())
+                .isEqualTo(new TranslationResult(POST_CONTENT, TranslationItemStatus.FAILED, "루프탑 전망이 좋아요"));
+        verify(store, timeout(2000)).complete(claim, "Great rooftop view");
     }
 
     @Test
