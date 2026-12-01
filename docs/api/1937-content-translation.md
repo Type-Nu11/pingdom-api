@@ -144,7 +144,7 @@
 | --- | --- |
 | `Qwen translation client configured enabled=... apiKeyPresent=... providerHost=...` | 기동 시 1회. 키 주입·kill switch·호출 대상 확인 |
 | `Content translation failed ... reason=provider_unavailable` | `QWEN_TRANSLATION_ENABLED=false` 또는 `DASHSCOPE_API_KEY` 미주입. 공급자 미호출 |
-| `Qwen translation provider failure httpStatus=...` | 공급자 HTTP 오류(401 키 오류, 429 한도 등) |
+| `Qwen translation provider failure httpStatus=... errorCode=...` | 공급자 HTTP 오류(401 키 오류, 403 모델 권한·결제·리전, 429 한도 등). `errorCode`는 DashScope 오류 코드만 남김(#1945) |
 | `Qwen translation provider unreachable causeType=...` | 연결 실패. 서버의 `dashscope-intl.aliyuncs.com` 아웃바운드 연결 확인 |
 | `Content translation rejected reason=queue_full` | 인스턴스 대기열 초과 |
 | `Qwen translation provider unavailable reason=api_key_missing` | 기동 시 경고(#1945). 활성인데 키가 없어 캐시 없는 번역이 모두 FAILED. 배포 성공과 무관하게 env 파일 확인 |
