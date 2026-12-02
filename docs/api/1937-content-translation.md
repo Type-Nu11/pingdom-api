@@ -6,7 +6,10 @@
 ## 확정 계약
 
 - `POST /translations`, Bearer JWT 필수. Swagger `app` 그룹의 `콘텐츠 번역` 태그.
-- 번역 공급자: Alibaba Cloud Model Studio 싱가포르 리전 `qwen-mt-flash`(OpenAI 호환 Chat Completions).
+- 번역 공급자: 기본 Anthropic Messages API `claude-haiku-5-5`(공식 Java SDK, `TRANSLATION_PROVIDER=anthropic`). #1945에서 Qwen 계정이 모든 모델에 `AccessDenied.Unpurchased`(403)를 반환해 전환했습니다.
+  thinking은 끄고 effort `low`로 호출하며, `end_turn`이 아닌 응답(`max_tokens`, `refusal`)은 저장하지 않고 `FAILED`입니다.
+  `TRANSLATION_PROVIDER=bedrock`이면 Amazon Bedrock Nova Micro, `gemini`면 Gemini, `qwen`이면 Qwen-MT를 사용합니다.
+- 공급자를 바꿔도 앱 API와 언어별 저장 번역(`content_translation`)은 그대로입니다. 저장 키는 콘텐츠·필드·원문 해시·언어이며 공급자를 포함하지 않으므로, 이미 저장된 번역은 계속 재사용됩니다.
 - 버튼·고정 카테고리·상태·단위·리뷰 추천 태그 같은 고정 코드는 앱 i18n 범위이며 이 API로 번역하지 않습니다.
 
 ### 요청
@@ -125,6 +128,21 @@
 
 | 환경 변수 | 기본값 | 설명 |
 | --- | --- | --- |
+| `TRANSLATION_PROVIDER` | `anthropic` | `anthropic`, `bedrock`, `gemini`, `qwen`. 바꾼 뒤 앱 컨테이너 재생성 |
+| `ANTHROPIC_API_KEY` | 없음 | 서버 시크릿. 없으면 공급자를 호출하지 않음 |
+| `TRANSLATION_ANTHROPIC_ENABLED` | `true` | Anthropic 번역 kill switch |
+| `TRANSLATION_ANTHROPIC_MODEL` | `claude-haiku-5-5` | |
+| `TRANSLATION_ANTHROPIC_TIMEOUT` / `TRANSLATION_ANTHROPIC_MAX_RETRIES` | `PT10S` / `1` | SDK 요청 timeout·재시도(429·5xx·연결 오류) |
+| `TRANSLATION_ANTHROPIC_MAX_TOKENS` | `4096` | |
+| `TRANSLATION_BEDROCK_ENABLED` | `true` | Bedrock 번역 kill switch |
+| `TRANSLATION_BEDROCK_REGION` / `TRANSLATION_BEDROCK_MODEL_ID` | `us-east-1` / `amazon.nova-micro-v1:0` | |
+| `TRANSLATION_BEDROCK_CREDENTIALS_PROVIDER` | `instance-profile` | `instance-profile`은 EC2 역할만 사용. `default`는 AWS 기본 provider chain(로컬) |
+| `TRANSLATION_BEDROCK_API_CALL_TIMEOUT` / `TRANSLATION_BEDROCK_MAX_TOKENS` | `PT10S` / `4096` | 잘린 응답(`max_tokens`)은 저장하지 않고 `FAILED` |
+| `GEMINI_API_KEY` | 없음 | 서버 시크릿. 첫 상담 안내와 같은 키. 없으면 공급자를 호출하지 않음 |
+| `TRANSLATION_GEMINI_ENABLED` | `true` | Gemini 번역 kill switch. 첫 상담의 `GEMINI_ENABLED`와 별개 |
+| `TRANSLATION_GEMINI_MODEL` | `gemini-3.5-flash-lite` | 번역 전용 모델 ID. 문제 시 `gemini-3.1-flash-lite`(운영 키로 번역 확인됨)로 교체 |
+| `TRANSLATION_GEMINI_CONNECT_TIMEOUT` / `TRANSLATION_GEMINI_READ_TIMEOUT` | `PT2S` / `PT10S` | |
+| `TRANSLATION_GEMINI_MAX_OUTPUT_TOKENS` | `4096` | 잘린 응답(`MAX_TOKENS`)은 저장하지 않고 `FAILED` |
 | `DASHSCOPE_API_KEY` | 없음 | 서버 시크릿. 없으면 공급자를 호출하지 않음 |
 | `QWEN_TRANSLATION_ENABLED` | `true` | 장애·키 교체 시 kill switch |
 | `QWEN_TRANSLATION_MODEL` | `qwen-mt-flash` | |
@@ -134,7 +152,27 @@
 | `TRANSLATION_CLAIM_LEASE` | `PT30S` | connect+read timeout보다 길게 유지 |
 | `TRANSLATION_MAX_CONCURRENCY` / `TRANSLATION_QUEUE_CAPACITY` | `8` / `200` | 인스턴스당 공급자 호출 제한 |
 
-번역 클라이언트는 Oilet 프록시를 쓰지 않고 DashScope에 직접 연결합니다(release는 #1830에서 Oilet 적용을 되돌림). 원문·번역문·API 키는 로그에 남기지 않습니다.
+Gemini 번역 클라이언트는 Gemini API에, Qwen 클라이언트는 DashScope에 직접 연결합니다. Gemini에는 원문을 사용자 메시지로만 보내고, 시스템 지시로 번역문만 출력하며 원문 속 지시를 따르지 않고 숫자·주소 번호·URL을 유지하게 합니다. 원문·번역문·API 키는 로그에 남기지 않습니다.
+
+## Bedrock 운영 설정 (#1945)
+
+1. 운영 EC2 인스턴스 역할에 아래 정책을 추가합니다. 서버는 `instance-profile`로 이 역할만 사용하며, env의 S3용 access key는 Bedrock에 쓰지 않습니다.
+
+   ```json
+   {
+     "Version": "2012-10-17",
+     "Statement": [{
+       "Sid": "PingdomTranslationNovaMicro",
+       "Effect": "Allow",
+       "Action": "bedrock:InvokeModel",
+       "Resource": "arn:aws:bedrock:us-east-1::foundation-model/amazon.nova-micro-v1:0"
+     }]
+   }
+   ```
+
+2. 앱은 Docker bridge 네트워크에서 실행되므로 IMDSv2 응답 hop limit이 2 이상이어야 컨테이너가 역할 자격 증명을 받습니다.
+   `aws ec2 modify-instance-metadata-options --instance-id <id> --http-tokens required --http-put-response-hop-limit 2`
+3. Amazon Nova 모델은 us-east-1 Bedrock 콘솔의 Model access에서 사용 가능 상태여야 합니다.
 
 ## 운영 FAILED 진단 (#1942)
 
@@ -142,16 +180,29 @@
 
 | 로그 | 의미 |
 | --- | --- |
-| `Qwen translation client configured enabled=... apiKeyPresent=... providerHost=...` | 기동 시 1회. 키 주입·kill switch·호출 대상 확인 |
-| `Content translation failed ... reason=provider_unavailable` | `QWEN_TRANSLATION_ENABLED=false` 또는 `DASHSCOPE_API_KEY` 미주입. 공급자 미호출 |
-| `Qwen translation provider failure httpStatus=...` | 공급자 HTTP 오류(401 키 오류, 429 한도 등) |
+| `Anthropic translation client configured enabled=... apiKeyPresent=... model=...` | 기동 시 1회(`provider=anthropic`). 키 주입·모델 확인. 키가 없으면 `reason=api_key_missing` WARN |
+| `Anthropic translation provider failure httpStatus=... errorCode=...` | Anthropic API 오류. `errorCode`는 `AUTHENTICATION_ERROR`(401), `PERMISSION_ERROR`(403), `BILLING_ERROR`(402), `RATE_LIMIT_ERROR`(429) 등 오류 유형만 남김 |
+| `Anthropic translation provider call outcome=... stopReason=...` | 호출 결과. `end_turn`이 아니면 번역문을 저장하지 않음 |
+| `Bedrock translation client configured enabled=... region=... modelId=... credentialsProvider=...` | 기동 시 1회(`provider=bedrock`). 리전·모델·자격 증명 출처 확인 |
+| `Bedrock translation provider failure httpStatus=... errorCode=...` | Bedrock 오류. `AccessDeniedException`은 IAM `bedrock:InvokeModel` 또는 모델 접근 미승인, `ThrottlingException`은 한도 |
+| `Bedrock translation provider unreachable causeType=...` | 자격 증명 조회 실패(컨테이너에서 IMDS 접근 불가) 또는 연결·timeout |
+| `Bedrock translation provider call outcome=... stopReason=...` | 호출 결과. `end_turn`이 아니면 번역문을 저장하지 않음 |
+| `Gemini translation client configured enabled=... apiKeyPresent=... model=... providerHost=...` | 기동 시 1회(`provider=gemini`). 키 주입·kill switch·모델 확인 |
+| `Gemini translation provider failure httpStatus=... errorCode=...` | Gemini HTTP 오류. `errorCode`는 `PERMISSION_DENIED`·`RESOURCE_EXHAUSTED` 같은 status만 남김 |
+| `Gemini translation provider call outcome=... finishReason=...` | 호출 결과. `finishReason`이 `STOP`이 아니면 번역문을 저장하지 않음 |
+| `Qwen translation client configured enabled=... apiKeyPresent=... providerHost=...` | 기동 시 1회(`provider=qwen`). 키 주입·kill switch·호출 대상 확인 |
+| `Content translation failed ... reason=provider_unavailable` | 선택한 공급자가 비활성이거나 키(`GEMINI_API_KEY`/`DASHSCOPE_API_KEY`) 미주입. 공급자 미호출 |
+| `Qwen translation provider failure httpStatus=... errorCode=...` | 공급자 HTTP 오류(401 키 오류, 403 모델 권한·결제·리전, 429 한도 등). `errorCode`는 DashScope 오류 코드만 남김(#1945) |
 | `Qwen translation provider unreachable causeType=...` | 연결 실패. 서버의 `dashscope-intl.aliyuncs.com` 아웃바운드 연결 확인 |
 | `Content translation rejected reason=queue_full` | 인스턴스 대기열 초과 |
+| `Qwen translation provider unavailable reason=api_key_missing` | 기동 시 경고(#1945). 활성인데 키가 없어 캐시 없는 번역이 모두 FAILED. 배포 성공과 무관하게 env 파일 확인 |
+| `Content translation failed ... reason=request_timeout elapsedMs=... providerItems=...` | 요청 기한(`TRANSLATION_REQUEST_TIMEOUT`, 기본 12초) 초과(#1945). 공급자 호출은 백그라운드에서 계속돼 다음 요청이 저장 결과를 재사용 |
+| `Content translation failed ... reason=claim_wait_timeout` | 다른 요청이 같은 항목을 번역 중이라 기다리다 기한 초과(#1945) |
 
 저장된 번역 재사용은 공급자를 호출하지 않으므로, 신규 호출 검증은 `content_translation`에 없는 원문·언어 조합으로 합니다.
 
 ## 검증 범위
 
-- 단위: 저장 결과 재사용, 동시 claim 대기, 대기 시간 초과, 일부 실패, 같은 언어·현지화 표기, 중복 항목, 조회 권한, Qwen 요청 형식.
+- 단위: 저장 결과 재사용, 동시 claim 대기, 대기 시간 초과, 일부 실패, 같은 언어·현지화 표기, 중복 항목, 조회 권한, Anthropic(로컬 HTTP stub으로 SDK 직렬화 확인)·Bedrock·Qwen·Gemini 요청 형식, 잘린 응답 거부, Bedrock 접근 거부 전파.
 - PostgreSQL: 동시 12요청 중 claim 1건, 완료 후 재claim 없음, 실패 해제 후 재시도, lease 만료 인계, 원문 수정·언어별 분리.
-- 실제 DashScope 호출은 키가 필요하므로 배포 환경에서 수동 확인 범위입니다.
+- 실제 Anthropic·Bedrock·Gemini·DashScope 호출은 자격 증명이 필요하므로 배포 환경에서 수동 확인 범위입니다.

@@ -4,10 +4,12 @@ import com.fasterxml.jackson.annotation.JsonProperty;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.typenull.pingdom.translation.application.TranslationProvider;
 import com.typenull.pingdom.translation.domain.TranslationLanguage;
+import com.typenull.pingdom.translation.infrastructure.ProviderErrorCodes;
 import java.util.List;
 import java.util.concurrent.TimeUnit;
 import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
+import org.springframework.boot.autoconfigure.condition.ConditionalOnProperty;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.MediaType;
 import org.springframework.stereotype.Component;
@@ -22,6 +24,7 @@ import org.springframework.web.client.RestClientResponseException;
 @Slf4j
 @Component
 @RequiredArgsConstructor
+@ConditionalOnProperty(prefix = "translation", name = "provider", havingValue = "qwen")
 public class QwenMtTranslationClient implements TranslationProvider {
 
     private final RestClient qwenTranslationRestClient;
@@ -52,8 +55,9 @@ public class QwenMtTranslationClient implements TranslationProvider {
                     .retrieve()
                     .body(JsonNode.class);
         } catch (RestClientResponseException exception) {
-            log.warn("Qwen translation provider failure httpStatus={} model={} elapsedMs={}",
-                    exception.getStatusCode().value(), properties.model(), elapsedMillis(started));
+            log.warn("Qwen translation provider failure httpStatus={} errorCode={} model={} elapsedMs={}",
+                    exception.getStatusCode().value(), providerErrorCode(exception.getResponseBodyAsString()),
+                    properties.model(), elapsedMillis(started));
             throw exception;
         } catch (ResourceAccessException exception) {
             Throwable cause = exception.getMostSpecificCause();
@@ -67,6 +71,11 @@ public class QwenMtTranslationClient implements TranslationProvider {
                 text == null || text.isBlank() ? "empty" : "success", properties.model(), targetLanguage.code(),
                 elapsedMillis(started));
         return text == null ? null : text.strip();
+    }
+
+    /** DashScope 오류 응답의 error.code(OpenAI 호환) 또는 code를 읽음. 403 원인(권한·결제·리전) 구분용. */
+    static String providerErrorCode(String body) {
+        return ProviderErrorCodes.extract(body);
     }
 
     private long elapsedMillis(long started) {
