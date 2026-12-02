@@ -152,7 +152,7 @@
 | `TRANSLATION_CLAIM_LEASE` | `PT30S` | connect+read timeout보다 길게 유지 |
 | `TRANSLATION_MAX_CONCURRENCY` / `TRANSLATION_QUEUE_CAPACITY` | `8` / `200` | 인스턴스당 공급자 호출 제한 |
 
-Gemini 번역 클라이언트는 첫 상담 Gemini 클라이언트와 같은 연결 설정(`OILET_PROXY_ENABLED` 포함)을 따르고, Qwen 클라이언트는 DashScope에 직접 연결합니다. Gemini에는 원문을 사용자 메시지로만 보내고, 시스템 지시로 번역문만 출력하며 원문 속 지시를 따르지 않고 숫자·주소 번호·URL을 유지하게 합니다. 원문·번역문·API 키는 로그에 남기지 않습니다.
+Gemini 번역 클라이언트는 Gemini API에, Qwen 클라이언트는 DashScope에 직접 연결합니다. Gemini에는 원문을 사용자 메시지로만 보내고, 시스템 지시로 번역문만 출력하며 원문 속 지시를 따르지 않고 숫자·주소 번호·URL을 유지하게 합니다. 원문·번역문·API 키는 로그에 남기지 않습니다.
 
 ## Bedrock 운영 설정 (#1945)
 
